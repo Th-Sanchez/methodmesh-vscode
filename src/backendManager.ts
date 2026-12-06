@@ -1,9 +1,13 @@
 import { spawn, type ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as http from 'http';
+import * as https from 'https';
 import * as net from 'net';
 import * as path from 'path';
 import * as vscode from 'vscode';
+
+const DEFAULT_JAR_DOWNLOAD_URL =
+  'https://github.com/Th-Sanchez/methodmesh-api/releases/latest/download/methodmesh-standalone.jar';
 
 export class MethodMeshBackendManager implements vscode.Disposable {
   private process: ChildProcess | null = null;
@@ -12,7 +16,10 @@ export class MethodMeshBackendManager implements vscode.Disposable {
   private startingPromise: Promise<string> | null = null;
   private readonly output: vscode.OutputChannel;
 
-  constructor(private readonly extensionPath: string) {
+  constructor(
+    private readonly extensionPath: string,
+    private readonly globalStoragePath: string,
+  ) {
     this.output = vscode.window.createOutputChannel('MethodMesh');
   }
 
@@ -34,10 +41,13 @@ export class MethodMeshBackendManager implements vscode.Disposable {
   private async startInternal(workspaceRoot: string): Promise<string> {
     this.stop();
 
-    const jarPath = this.resolveJarPath(workspaceRoot);
+    let jarPath = this.resolveJarPath(workspaceRoot);
+    if (!jarPath) {
+      jarPath = await this.tryAutoDownloadJar();
+    }
     if (!jarPath) {
       throw new Error(
-        'methodmesh-standalone.jar não encontrado. Configure "methodmesh.jarPath", defina METHODMESH_JAR ou gere o JAR com build-standalone.',
+        'methodmesh-standalone.jar não encontrado. Configure "methodmesh.jarPath", defina METHODMESH_JAR, habilite "methodmesh.autoDownloadJar" ou gere o JAR com build-standalone.',
       );
     }
 
@@ -95,6 +105,7 @@ export class MethodMeshBackendManager implements vscode.Disposable {
       configured,
       (process.env.METHODMESH_JAR || '').trim(),
       path.join(this.extensionPath, 'backend', 'methodmesh-standalone.jar'),
+      path.join(this.globalStoragePath, 'methodmesh-standalone.jar'),
       path.join(this.extensionPath, '..', 'methodmesh-api', 'target', 'methodmesh-standalone.jar'),
       path.join(workspaceRoot, 'methodmesh-api', 'target', 'methodmesh-standalone.jar'),
     ];
@@ -105,6 +116,46 @@ export class MethodMeshBackendManager implements vscode.Disposable {
       }
     }
     return null;
+  }
+
+  private async tryAutoDownloadJar(): Promise<string | null> {
+    const config = vscode.workspace.getConfiguration('methodmesh');
+    const autoDownload = config.get<boolean>('autoDownloadJar', true);
+    if (!autoDownload) {
+      return null;
+    }
+
+    const downloadUrl = (
+      config.get<string>('downloadUrl') || DEFAULT_JAR_DOWNLOAD_URL
+    ).trim();
+    if (!downloadUrl) {
+      return null;
+    }
+
+    const destDir = this.globalStoragePath;
+    const destPath = path.join(destDir, 'methodmesh-standalone.jar');
+    const tmpPath = `${destPath}.tmp`;
+
+    fs.mkdirSync(destDir, { recursive: true });
+    this.output.appendLine(`[MethodMesh] JAR não encontrado localmente. Baixando de ${downloadUrl}...`);
+
+    try {
+      await downloadFileFollowingRedirects(downloadUrl, tmpPath, 5);
+      fs.renameSync(tmpPath, destPath);
+      this.output.appendLine(`[MethodMesh] Download concluído em ${destPath}`);
+      return destPath;
+    } catch (err) {
+      try {
+        if (fs.existsSync(tmpPath)) {
+          fs.unlinkSync(tmpPath);
+        }
+      } catch {
+        // Ignore cleanup failure
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      this.output.appendLine(`[MethodMesh] Falha no download automático do JAR: ${msg}`);
+      return null;
+    }
   }
 
   public stop(): void {
@@ -166,6 +217,59 @@ function checkHealthOnce(url: string): Promise<boolean> {
     req.setTimeout(1500, () => {
       req.destroy();
       resolve(false);
+    });
+  });
+}
+
+function downloadFileFollowingRedirects(
+  url: string,
+  destPath: string,
+  maxRedirects: number,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const client = url.startsWith('https://') ? https : http;
+    const req = client.get(
+      url,
+      { headers: { 'User-Agent': 'methodmesh-vscode' } },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (
+          (status === 301 || status === 302 || status === 303 || status === 307 || status === 308) &&
+          res.headers.location
+        ) {
+          res.resume();
+          if (maxRedirects <= 0) {
+            reject(new Error('Muitos redirecionamentos ao baixar methodmesh-standalone.jar'));
+            return;
+          }
+          const nextUrl = new URL(res.headers.location, url).toString();
+          downloadFileFollowingRedirects(nextUrl, destPath, maxRedirects - 1)
+            .then(resolve)
+            .catch(reject);
+          return;
+        }
+
+        if (status !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${status} ao baixar ${url}`));
+          return;
+        }
+
+        const outStream = fs.createWriteStream(destPath);
+        res.pipe(outStream);
+        outStream.on('finish', () => {
+          outStream.close(() => resolve());
+        });
+        outStream.on('error', (err) => {
+          outStream.close(() => reject(err));
+        });
+      },
+    );
+
+    req.on('error', reject);
+    req.setTimeout(60000, () => {
+      req.destroy();
+      reject(new Error('Tempo limite excedido ao baixar methodmesh-standalone.jar'));
     });
   });
 }

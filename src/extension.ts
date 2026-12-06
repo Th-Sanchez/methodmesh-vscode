@@ -6,7 +6,10 @@ import { MethodMeshPanel } from './methodMeshPanel';
 let backendManager: MethodMeshBackendManager | null = null;
 
 export function activate(context: vscode.ExtensionContext): void {
-  backendManager = new MethodMeshBackendManager(context.extensionPath);
+  backendManager = new MethodMeshBackendManager(
+    context.extensionPath,
+    context.globalStorageUri.fsPath,
+  );
   context.subscriptions.push(backendManager);
 
   const openExplorerCmd = vscode.commands.registerCommand('methodmesh.openExplorer', async () => {

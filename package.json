@@ -2,8 +2,23 @@
   "name": "methodmesh-vscode",
   "displayName": "MethodMesh — Spatial Code Explorer",
   "description": "Spatial code explorer for Java, Kotlin & Spring projects directly inside VS Code via an embedded Webview canvas.",
-  "version": "3.0.0",
+  "version": "3.4.0",
   "publisher": "methodmesh",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Th-Sanchez/methodmesh-vscode.git"
+  },
+  "keywords": [
+    "java",
+    "kotlin",
+    "spring",
+    "call-graph",
+    "architecture",
+    "visualization",
+    "opentelemetry",
+    "mcp"
+  ],
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -57,6 +72,16 @@
           "type": "string",
           "default": "java",
           "description": "Path to the Java 21+ executable used to launch the embedded MethodMesh backend."
+        },
+        "methodmesh.autoDownloadJar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically download methodmesh-standalone.jar from GitHub Releases into extension globalStorage when not found locally."
+        },
+        "methodmesh.downloadUrl": {
+          "type": "string",
+          "default": "https://github.com/Th-Sanchez/methodmesh-api/releases/latest/download/methodmesh-standalone.jar",
+          "description": "URL used to download methodmesh-standalone.jar when autoDownloadJar is enabled."
         }
       }
     }
@@ -64,7 +89,8 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "package": "npx @vscode/vsce package"
+    "package": "npx @vscode/vsce package",
+    "package:vsix": "pwsh -File ./scripts/package-vsix.ps1"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
