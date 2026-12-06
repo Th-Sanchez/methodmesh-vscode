@@ -1,0 +1,74 @@
+{
+  "name": "methodmesh-vscode",
+  "displayName": "MethodMesh — Spatial Code Explorer",
+  "description": "Spatial code explorer for Java, Kotlin & Spring projects directly inside VS Code via an embedded Webview canvas.",
+  "version": "3.0.0",
+  "publisher": "methodmesh",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Programming Languages",
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:methodmesh.openExplorer",
+    "onCommand:methodmesh.exploreAtCursor"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "methodmesh.openExplorer",
+        "title": "MethodMesh: Open Spatial Explorer"
+      },
+      {
+        "command": "methodmesh.exploreAtCursor",
+        "title": "Explore in MethodMesh"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "methodmesh.exploreAtCursor",
+          "when": "editorLangId == java || editorLangId == kotlin",
+          "group": "navigation@99"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "methodmesh.exploreAtCursor",
+        "key": "ctrl+alt+m",
+        "mac": "cmd+alt+m",
+        "when": "editorTextFocus && (editorLangId == java || editorLangId == kotlin)"
+      }
+    ],
+    "configuration": {
+      "title": "MethodMesh",
+      "properties": {
+        "methodmesh.jarPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to methodmesh-standalone.jar (defaults to bundled backend JAR or METHODMESH_JAR env var)."
+        },
+        "methodmesh.javaPath": {
+          "type": "string",
+          "default": "java",
+          "description": "Path to the Java 21+ executable used to launch the embedded MethodMesh backend."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "npx @vscode/vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.8.3"
+  }
+}
