@@ -80,7 +80,7 @@
         },
         "methodmesh.downloadUrl": {
           "type": "string",
-          "default": "https://github.com/Th-Sanchez/methodmesh-api/releases/latest/download/methodmesh-standalone.jar",
+          "default": "https://github.com/Th-Sanchez/methodmesh-intellij/releases/latest/download/methodmesh-standalone.jar",
           "description": "URL used to download methodmesh-standalone.jar when autoDownloadJar is enabled."
         }
       }

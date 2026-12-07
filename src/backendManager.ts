@@ -7,7 +7,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 const DEFAULT_JAR_DOWNLOAD_URL =
-  'https://github.com/Th-Sanchez/methodmesh-api/releases/latest/download/methodmesh-standalone.jar';
+  'https://github.com/Th-Sanchez/methodmesh-intellij/releases/latest/download/methodmesh-standalone.jar';
 
 export class MethodMeshBackendManager implements vscode.Disposable {
   private process: ChildProcess | null = null;
