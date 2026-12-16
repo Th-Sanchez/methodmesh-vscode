@@ -11,6 +11,7 @@ export class MethodMeshPanel {
 
   private readonly panel: vscode.WebviewPanel;
   private readonly workspaceRoot: string;
+  private readonly themeChangeDisposable: vscode.Disposable;
   private isWebviewReady = false;
   private pendingTarget: OpenAtTarget | null = null;
 
@@ -30,9 +31,22 @@ export class MethodMeshPanel {
       void this.handleMessage(msg);
     });
 
+    this.themeChangeDisposable = vscode.window.onDidChangeActiveColorTheme((colorTheme) => {
+      const theme = this.resolveIdeTheme(colorTheme);
+      void this.panel.webview.postMessage({ type: 'methodmesh:theme', theme });
+    });
+
     this.panel.onDidDispose(() => {
+      this.themeChangeDisposable.dispose();
       MethodMeshPanel.currentPanel = undefined;
     });
+  }
+
+  private resolveIdeTheme(colorTheme: vscode.ColorTheme = vscode.window.activeColorTheme): 'dark' | 'light' {
+    return colorTheme.kind === vscode.ColorThemeKind.Light ||
+      colorTheme.kind === vscode.ColorThemeKind.HighContrastLight
+      ? 'light'
+      : 'dark';
   }
 
   public static createOrShow(
@@ -82,6 +96,10 @@ export class MethodMeshPanel {
 
     if (msg.type === 'methodmesh:ready') {
       this.isWebviewReady = true;
+      void this.panel.webview.postMessage({
+        type: 'methodmesh:theme',
+        theme: this.resolveIdeTheme(),
+      });
       if (this.pendingTarget) {
         const next = this.pendingTarget;
         this.pendingTarget = null;
@@ -111,9 +129,11 @@ export class MethodMeshPanel {
   }
 
   private buildWebviewHtml(baseUrl: string, initialTarget?: OpenAtTarget): string {
+    const initialTheme = this.resolveIdeTheme();
+    const bgHex = initialTheme === 'light' ? '#F4F5F7' : '#08090A';
     const iframeUrl = initialTarget
-      ? `${baseUrl}/?openFile=${encodeURIComponent(initialTarget.filePath)}&openLine=${initialTarget.line}`
-      : `${baseUrl}/`;
+      ? `${baseUrl}/?openFile=${encodeURIComponent(initialTarget.filePath)}&openLine=${initialTarget.line}&theme=${initialTheme}`
+      : `${baseUrl}/?theme=${initialTheme}`;
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -129,7 +149,7 @@ export class MethodMeshPanel {
       height: 100%;
       border: 0;
       overflow: hidden;
-      background: #08090A;
+      background: ${bgHex};
     }
   </style>
 </head>
@@ -148,7 +168,7 @@ export class MethodMeshPanel {
       if (!data || typeof data !== 'object') return;
       if (data.type === 'methodmesh:openFile') {
         vscode.postMessage(data);
-      } else if (data.type === 'methodmesh:openAt' && frame.contentWindow) {
+      } else if ((data.type === 'methodmesh:openAt' || data.type === 'methodmesh:theme') && frame.contentWindow) {
         frame.contentWindow.postMessage(data, '*');
       }
     });
