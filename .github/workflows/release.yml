@@ -58,8 +58,28 @@ jobs:
           body: |
             ### Instalação no VS Code
 
-            1. Baixe o arquivo `methodmesh-vscode-${{ steps.meta.outputs.version }}.vsix` abaixo.
+            1. Baixe o arquivo `methodmesh-vscode-${{ steps.meta.outputs.version }}.vsix` abaixo (ou instale direto pelo Marketplace / Open VSX quando publicado).
             2. No VS Code: **Extensions (`Ctrl+Shift+X`) → `...` → Install from VSIX...** (ou `code --install-extension methodmesh-vscode-${{ steps.meta.outputs.version }}.vsix`).
             3. Na primeira execução, a extensão baixa automaticamente o `methodmesh-standalone.jar` mais recente (Java 21+ necessário).
           files: |
             methodmesh-vscode-${{ steps.meta.outputs.version }}.vsix
+
+      - name: Publish to Visual Studio Code Marketplace (optional)
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "${VSCE_PAT:-}" ]; then
+            echo "VSCE_PAT not set; skipping Visual Studio Code Marketplace publish."
+            exit 0
+          fi
+          npx --yes @vscode/vsce publish --packagePath "methodmesh-vscode-${{ steps.meta.outputs.version }}.vsix"
+
+      - name: Publish to Open VSX Registry (optional)
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "${OVSX_PAT:-}" ]; then
+            echo "OVSX_PAT not set; skipping Open VSX publish."
+            exit 0
+          fi
+          npx --yes ovsx publish "methodmesh-vscode-${{ steps.meta.outputs.version }}.vsix"
