@@ -2,8 +2,8 @@
   "name": "methodmesh-vscode",
   "displayName": "MethodMesh — Spatial Code Explorer",
   "description": "Spatial code explorer for Java, Kotlin, Spring & TypeScript/Node.js projects directly inside VS Code via an embedded Webview canvas.",
-  "version": "5.1.0",
-  "publisher": "methodmesh",
+  "version": "5.1.1",
+  "publisher": "ThSanchez",
   "license": "MIT",
   "repository": {
     "type": "git",
